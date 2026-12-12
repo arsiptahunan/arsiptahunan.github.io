@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Flappy Garuda — arsiptahunan</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: #e8eef4;
+    background-image:
+      radial-gradient(720px 360px at 12% -80px, rgba(16,185,129,.14), transparent 65%),
+      radial-gradient(760px 380px at 92% -60px, rgba(249,115,22,.13), transparent 65%);
+    color: #16324a;
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button { font: inherit; min-height: 44px; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid rgba(249,115,22,.55); outline-offset: 2px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 22px 16px 40px; }
+
+  .card {
+    background: #fff; border: 1px solid #d7e2ec; border-radius: 22px;
+    box-shadow: 0 14px 36px rgba(22,50,74,.10); padding: 20px;
+  }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 18px; margin-bottom: 16px; }
+  .kicker { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #059669; margin: 0 0 4px; }
+  h1 { font-size: clamp(30px, 5.4vw, 44px); line-height: 1.05; margin: 0; letter-spacing: -.02em; color: #102a43; }
+  h1 .accent { color: #f97316; }
+  .sub { margin: 7px 0 0; color: #486581; font-size: 15px; line-height: 1.5; max-width: 52ch; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700;
+    color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 7px 13px; white-space: nowrap;
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+
+  /* Panel skor */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .stat {
+    background: #f4f8fb; border: 1px solid #dde8f1; border-radius: 16px;
+    padding: 10px 14px 9px; text-align: center;
+  }
+  .stat .label { font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #627d98; }
+  .stat .value { font-size: clamp(26px, 5vw, 34px); font-weight: 800; line-height: 1.15; color: #102a43; font-variant-numeric: tabular-nums; }
+  .stat.score .value { color: #059669; }
+  .stat.best .value { color: #ea580c; }
+  .stat .value.pop { animation: pop .32s ease; }
+  @keyframes pop { 40% { transform: scale(1.22); } }
+
+  /* Panggung game */
+  .stage {
+    position: relative; border-radius: 18px; overflow: hidden;
+    border: 1px solid #c9dcea; background: #bfe6fb;
+    height: clamp(430px, 66svh, 600px);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  .stage .hint {
+    position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+    background: rgba(16,42,67,.62); color: #fff; font-size: 13px; font-weight: 700;
+    padding: 7px 14px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+    opacity: 0; transition: opacity .25s ease;
+  }
+  .stage .hint.show { opacity: 1; }
+  .toast {
+    position: absolute; top: 16px; left: 50%; transform: translate(-50%, -8px);
+    background: #f97316; color: #fff; font-weight: 800; font-size: 15px;
+    padding: 9px 18px; border-radius: 999px; box-shadow: 0 8px 20px rgba(234,88,12,.4);
+    opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Overlay */
+  .overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 18px; background: rgba(224,242,254,.28); backdrop-filter: blur(2px);
+  }
+  .overlay[hidden] { display: none; }
+  .panel {
+    background: rgba(255,255,255,.96); border: 1px solid #d7e2ec; border-radius: 20px;
+    box-shadow: 0 18px 44px rgba(16,42,67,.22); padding: 24px 26px; text-align: center;
+    max-width: 400px; width: 100%;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: clamp(24px, 5vw, 30px); color: #102a43; letter-spacing: -.01em; }
+  .panel p { margin: 0 0 16px; color: #486581; line-height: 1.55; font-size: 15px; }
+  .panel .big-score { font-size: 56px; font-weight: 800; line-height: 1; color: #059669; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+  .panel .score-label { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #627d98; }
+  .panel .best-line { color: #486581; font-size: 15px; margin: 8px 0 18px; }
+  .panel .best-line strong { color: #ea580c; }
+  .record {
+    display: inline-block; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa;
+    font-weight: 800; font-size: 13px; border-radius: 999px; padding: 5px 13px; margin-bottom: 12px;
+  }
+  .record[hidden] { display: none; }
+  .keys { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-bottom: 18px; }
+  .keys span { font-size: 12.5px; font-weight: 700; color: #334e68; background: #f0f5f9; border: 1px solid #d7e2ec; border-bottom-width: 3px; border-radius: 8px; padding: 5px 10px; }
+
+  .btn-primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    background: linear-gradient(180deg, #10b981, #059669); color: #fff; border: 0;
+    font-weight: 800; font-size: 17px; border-radius: 14px; padding: 14px 30px; min-height: 54px;
+    box-shadow: 0 10px 22px rgba(5,150,105,.35); transition: transform .08s ease, filter .15s ease;
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-primary:active { transform: translateY(2px) scale(.99); }
+
+  /* Kontrol bawah */
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  #btnSound { flex: 1 1 170px; }
+  .btn-flap {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    background: linear-gradient(180deg, #fb923c, #f97316); color: #fff; border: 0;
+    font-weight: 800; font-size: 18px; border-radius: 16px; padding: 15px 20px; min-height: 58px;
+    box-shadow: 0 10px 22px rgba(249,115,22,.32); touch-action: none; user-select: none; -webkit-user-select: none;
+    transition: transform .08s ease, filter .15s ease;
+  }
+  .btn-flap:hover { filter: brightness(1.05); }
+  .btn-flap:active { transform: translateY(2px) scale(.995); }
+  .btn-flap svg { flex: none; }
+  .btn-ghost {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: #fff; color: #16324a; border: 1.5px solid #bcccdc; font-weight: 800; font-size: 16px;
+    border-radius: 16px; padding: 15px 22px; min-height: 58px; min-width: 118px;
+    transition: background .15s ease, transform .08s ease;
+  }
+  .btn-ghost:hover { background: #f0f5f9; }
+  .btn-ghost:active { transform: translateY(2px); }
+  .btn-ghost[aria-pressed="true"] { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+
+  /* Cara main */
+  .how { margin-top: 18px; }
+  .how h2 { font-size: 21px; margin: 2px 0 4px; color: #102a43; letter-spacing: -.01em; }
+  .how .lead { color: #486581; margin: 0 0 16px; line-height: 1.55; font-size: 15px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .step { background: #f7fafc; border: 1px solid #dde8f1; border-radius: 16px; padding: 16px; }
+  .step .num {
+    width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
+    background: #059669; color: #fff; font-weight: 800; font-size: 16px; margin-bottom: 10px;
+  }
+  .step:nth-child(2) .num { background: #f97316; }
+  .step:nth-child(3) .num { background: #0284c7; }
+  .step h3 { margin: 0 0 6px; font-size: 16px; color: #102a43; }
+  .step p { margin: 0; color: #486581; font-size: 14px; line-height: 1.55; }
+  .tips { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .tips li { color: #334e68; font-size: 14.5px; line-height: 1.55; padding-left: 24px; position: relative; }
+  .tips li::before { content: ""; position: absolute; left: 4px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+  .tips li:nth-child(even)::before { background: #f97316; }
+  .foot { text-align: center; color: #829ab1; font-size: 13px; margin: 20px 0 0; line-height: 1.6; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 14px 10px 32px; }
+    .card { padding: 14px; border-radius: 18px; }
+    .stage { height: clamp(440px, 68svh, 620px); border-radius: 14px; }
+    .steps { grid-template-columns: 1fr; }
+    .btn-ghost { min-width: 104px; padding: 15px 14px; }
+    .panel { padding: 20px 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stat .value.pop { animation: none; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="card" aria-label="Game Flappy Garuda">
+    <div class="head">
+      <div>
+        <p class="kicker">arsiptahunan · Game ringan</p>
+        <h1>Flappy <span class="accent">Garuda</span></h1>
+        <p class="sub">Kepakkan sayap Garuda melewati celah di antara pilar-pilar gedung. Makin jauh terbang, makin cepat lajunya — jangan sampai menabrak!</p>
+      </div>
+      <span class="badge"><span class="dot" aria-hidden="true"></span>Skor terbaik tersimpan di perangkat ini</span>
+    </div>
+
+    <div class="stats" aria-label="Panel skor">
+      <div class="stat score"><div class="label">Skor</div><div class="value" id="statScore">0</div></div>
+      <div class="stat best"><div class="label">Terbaik</div><div class="value" id="statBest">0</div></div>
+      <div class="stat"><div class="label">Level</div><div class="value" id="statLevel">1</div></div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="game" role="img" aria-label="Arena permainan Flappy Garuda: burung garuda kartun terbang di langit cerah dengan siluet gunung dan kota Indonesia, melewati celah pilar gedung."></canvas>
+      <div class="toast" id="toast" aria-hidden="true"></div>
+      <div class="hint" id="hint">Ketuk di mana saja untuk mengepak</div>
+
+      <div class="overlay" id="overlayStart">
+        <div class="panel">
+          <h2>Siap terbang?</h2>
+          <p>Bantu Garuda melewati celah pilar gedung. Setiap celah yang dilewati menambah 1 skor, dan tiap 5 skor kecepatan naik satu level.</p>
+          <div class="keys" aria-hidden="true">
+            <span>Ketuk layar</span><span>Klik mouse</span><span>Spasi</span><span>↑</span>
+          </div>
+          <button type="button" class="btn-primary" id="btnStart">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+            Mulai Terbang
+          </button>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlayPause" hidden>
+        <div class="panel">
+          <h2>Jeda dulu</h2>
+          <p>Garuda beristirahat sejenak di udara. Lanjutkan kapan pun kamu siap.</p>
+          <button type="button" class="btn-primary" id="btnResume">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+            Lanjut Terbang
+          </button>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlayOver" hidden>
+        <div class="panel">
+          <h2 id="overTitle">Yah, menabrak!</h2>
+          <div class="record" id="recordBadge" hidden>Rekor baru!</div>
+          <div class="score-label">Skor kamu</div>
+          <div class="big-score" id="finalScore">0</div>
+          <p class="best-line">Skor terbaik: <strong id="finalBest">0</strong> · Level tercapai: <strong id="finalLevel">1</strong></p>
+          <button type="button" class="btn-primary" id="btnRestart">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            Main Lagi
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="btn-flap" id="btnFlap" aria-label="Kepak sayap">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 15.5C6 9.5 11.5 5.5 21.5 4c-.6 9.8-5 15.6-12.6 17.5"/><path d="M2.5 15.5c3.2.4 6.4-.6 9-2.9"/><path d="M5.5 19.5c2.6.2 5.2-.9 7.2-3"/></svg>
+        Kepak!
+      </button>
+      <button type="button" class="btn-ghost" id="btnPause" aria-pressed="false" aria-label="Jeda permainan">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" id="pauseIcon"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+        <span id="pauseLabel">Jeda</span>
+      </button>
+      <button type="button" class="btn-ghost" id="btnSound" aria-pressed="true" aria-label="Suara nyala, ketuk untuk mematikan">
+        <span id="soundLabel">🔊 Suara: Nyala</span>
+      </button>
+    </div>
+    <p class="sr-only" id="liveRegion" aria-live="polite"></p>
+  </section>
+
+  <section class="card how" aria-label="Cara main">
+    <h2>Cara Main</h2>
+    <p class="lead">Satu ketukan untuk satu kepakan. Garuda akan terus jatuh karena gravitasi, jadi atur ritme kepakanmu agar tetap melayang di tengah celah.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <h3>Kepak untuk naik</h3>
+        <p>Ketuk di mana saja pada arena, klik mouse, tekan tombol <strong>Kepak!</strong>, atau tombol <strong>Spasi</strong> / <strong>↑</strong> di keyboard. Satu ketukan = satu kepakan ke atas.</p>
+      </div>
+      <div class="step">
+        <div class="num">2</div>
+        <h3>Lewati celahnya</h3>
+        <p>Terbanglah melalui celah di antara pilar gedung atas dan bawah. Setiap celah yang berhasil dilewati menambah skor kamu sebesar 1 poin.</p>
+      </div>
+      <div class="step">
+        <div class="num">3</div>
+        <h3>Naik level, makin cepat</h3>
+        <p>Tiap 5 poin level naik: laju pilar bertambah dan celahnya sedikit menyempit. Menabrak pilar atau tanah berarti permainan selesai.</p>
+      </div>
+    </div>
+    <ul class="tips">
+      <li><strong>Jangan mengepak terlalu sering.</strong> Kepakan kecil yang teratur lebih mudah dikendalikan daripada kepakan panik beruntun.</li>
+      <li><strong>Bidik tengah celah.</strong> Posisi aman adalah sedikit di atas garis tengah celah, karena Garuda selalu turun di antara kepakan.</li>
+      <li><strong>Butuh istirahat?</strong> Tekan tombol <strong>Jeda</strong> atau tombol <strong>P</strong> — permainan berhenti total dan bisa dilanjutkan kapan saja.</li>
+      <li><strong>Skor terbaikmu</strong> tersimpan otomatis di perangkat ini, jadi rekor berikutnya selalu menunggumu.</li>
+    </ul>
+  </section>
+
+  <p class="foot">Flappy Garuda · game ringan arsiptahunan — burung garuda kartun gambar vektor asli, bukan lambang negara.</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var stage = document.getElementById("stage");
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var elScore = document.getElementById("statScore");
+  var elBest = document.getElementById("statBest");
+  var elLevel = document.getElementById("statLevel");
+  var overlayStart = document.getElementById("overlayStart");
+  var overlayPause = document.getElementById("overlayPause");
+  var overlayOver = document.getElementById("overlayOver");
+  var hint = document.getElementById("hint");
+  var toast = document.getElementById("toast");
+  var btnPause = document.getElementById("btnPause");
+  var pauseLabel = document.getElementById("pauseLabel");
+  var liveRegion = document.getElementById("liveRegion");
+
+
+  /* ---------- efek suara WebAudio (sintesis, tanpa file audio) ---------- */
+  var soundOn = true;
+  var audioCtx = null;
+  var masterGain = null;
+  var sfxLog = [];
+  function ensureAudio() {
+    if (!soundOn) return null;
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.55;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        var pr = audioCtx.resume();
+        if (pr && pr.catch) pr.catch(function () {});
+      }
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    var ac = ensureAudio(); if (!ac) return;
+    var t0 = ac.currentTime + (delay || 0);
+    var osc = ac.createOscillator();
+    var g = ac.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.14, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0 + dur + 0.03);
+  }
+  function noiseBurst(dur, vol, freqFrom, freqTo, delay) {
+    var ac = ensureAudio(); if (!ac) return;
+    var t0 = ac.currentTime + (delay || 0);
+    var len = Math.max(1, Math.floor(ac.sampleRate * dur));
+    var buffer = ac.createBuffer(1, len, ac.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ac.createBufferSource(); src.buffer = buffer;
+    var filter = ac.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 0.9;
+    filter.frequency.setValueAtTime(freqFrom, t0);
+    filter.frequency.exponentialRampToValueAtTime(freqTo, t0 + dur);
+    var g = ac.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filter); filter.connect(g); g.connect(masterGain);
+    src.start(t0);
+  }
+  function sfx(name) {
+    if (!soundOn) return;
+    if (!ensureAudio()) return;
+    sfxLog.push(name);
+    if (name === "flap") { noiseBurst(0.16, 0.16, 900, 260); tone(520, 0.13, "sine", 0.05, 240); }
+    else if (name === "point") { tone(880, 0.11, "sine", 0.13); tone(1318, 0.16, "sine", 0.11, null, 0.07); }
+    else if (name === "level") { [659, 880, 1108, 1318].forEach(function (f, i) { tone(f, 0.15, "triangle", 0.13, null, i * 0.07); }); }
+    else if (name === "crash") { noiseBurst(0.32, 0.24, 700, 90); tone(220, 0.42, "sawtooth", 0.10, 55); tone(110, 0.5, "sine", 0.16, 42, 0.03); }
+    else if (name === "start") { [523, 659, 784].forEach(function (f, i) { tone(f, 0.14, "triangle", 0.11, null, i * 0.06); }); }
+    else if (name === "toggle") { tone(1046, 0.1, "sine", 0.1); }
+  }
+  var btnSound = document.getElementById("btnSound");
+  var soundLabel = document.getElementById("soundLabel");
+  function syncSoundBtn() {
+    btnSound.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    btnSound.setAttribute("aria-label", soundOn ? "Suara nyala, ketuk untuk mematikan" : "Suara mati, ketuk untuk menyalakan");
+    soundLabel.textContent = soundOn ? "🔊 Suara: Nyala" : "🔇 Suara: Mati";
+  }
+  function toggleSound() {
+    soundOn = !soundOn;
+    syncSoundBtn();
+    if (soundOn) sfx("toggle");
+  }
+  btnSound.addEventListener("click", function (e) { e.stopPropagation(); toggleSound(); });
+  syncSoundBtn();
+
+  var BEST_KEY = "flappy-garuda-best";
+  function loadBest() {
+    try {
+      var v = parseInt(window.localStorage.getItem(BEST_KEY), 10);
+      return isFinite(v) && v > 0 ? v : 0;
+    } catch (e) { return 0; }
+  }
+  function saveBest(v) {
+    try { window.localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* abaikan */ }
+  }
+
+  var W = 720, H = 540;           // ukuran logis arena (px CSS)
+  var GROUND_H = 54;
+  var state = "ready";            // ready | playing | paused | over
+  var score = 0;
+  var best = loadBest();
+  var level = 1;
+  var newRecord = false;
+  var time = 0;                   // jam animasi (detik)
+  var scroll = 0;                 // jarak gulir dunia (px)
+  var pipes = [];
+  var particles = [];
+  var floaters = [];
+  var clouds = [];
+  var overTimer = 0;
+  var toastTimer = 0;
+  var shake = 0;
+
+  var bird = { x: 200, y: 250, vy: 0, r: 17, rot: 0, wing: 0, flapKick: 0 };
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function pipeWidth() { return clamp(W * 0.105, 58, 86); }
+  function pipeGap() {
+    var base = clamp(H * 0.345, 168, 205);
+    return Math.max(H * 0.27, base - (level - 1) * 5);
+  }
+  function pipeSpeed() {
+    var base = clamp(W * 0.30, 168, 245);
+    return base + (level - 1) * 16;
+  }
+  function pipeSpacing() { return clamp(W * 0.46, 300, 400); }
+  function gravity() { return H * 2.75; }
+  function flapVelocity() { return -H * 0.80; }
+
+  /* ---------- ukuran canvas ---------- */
+  function resize() {
+    var rect = stage.getBoundingClientRect();
+    var oldW = W, oldH = H;
+    W = Math.max(300, rect.width);
+    H = Math.max(360, rect.height);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (oldW && (oldW !== W || oldH !== H)) {
+      var sx = W / oldW, sy = H / oldH;
+      bird.y *= sy;
+      pipes.forEach(function (p) { p.x *= sx; p.gapY *= sy; });
+    }
+    bird.x = clamp(W * 0.30, 84, 280);
+    bird.r = clamp(H * 0.032, 15, 19);
+    if (state === "ready") bird.y = H * 0.46;
+    draw();
+  }
+
+  /* ---------- awan ---------- */
+  function initClouds() {
+    clouds = [];
+    for (var i = 0; i < 7; i++) {
+      clouds.push({ x: Math.random(), y: rand(0.05, 0.34), s: rand(0.6, 1.35), v: rand(0.006, 0.016) });
+    }
+  }
+  initClouds();
+
+  /* ---------- panel & overlay ---------- */
+  function syncPanel(popScore) {
+    elScore.textContent = String(score);
+    elBest.textContent = String(best);
+    elLevel.textContent = String(level);
+    if (popScore) {
+      elScore.classList.remove("pop");
+      void elScore.offsetWidth;
+      elScore.classList.add("pop");
+    }
+  }
+  function syncOverlays() {
+    overlayStart.hidden = state !== "ready";
+    overlayPause.hidden = state !== "paused";
+    overlayOver.hidden = !(state === "over" && overTimer <= 0);
+    hint.classList.toggle("show", state === "playing" && score === 0);
+    btnPause.setAttribute("aria-pressed", state === "paused" ? "true" : "false");
+    pauseLabel.textContent = state === "paused" ? "Lanjut" : "Jeda";
+  }
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add("show");
+    toastTimer = 1.6;
+  }
+
+  /* ---------- alur permainan ---------- */
+  function spawnPipe(x) {
+    var gap = pipeGap();
+    var margin = 64;
+    var minY = margin + gap / 2;
+    var maxY = H - GROUND_H - margin - gap / 2;
+    var gapY = rand(minY, Math.max(minY + 1, maxY));
+    pipes.push({
+      x: x, gapY: gapY, gap: gap, scored: false,
+      seed: Math.floor(Math.random() * 100000),
+      hue: Math.floor(rand(0, 3))
+    });
+  }
+
+  function reset() {
+    score = 0; level = 1; newRecord = false;
+    pipes = []; particles = []; floaters = [];
+    bird.y = H * 0.46; bird.vy = 0; bird.rot = 0; bird.flapKick = 0;
+    overTimer = 0; shake = 0;
+    spawnPipe(W + 140);
+    syncPanel(false);
+  }
+
+  function start() {
+    sfx("start");
+    reset();
+    state = "playing";
+    syncOverlays();
+    liveRegion.textContent = "Permainan dimulai. Ketuk untuk mengepak.";
+  }
+
+  function flap() {
+    if (state === "ready") { start(); }
+    if (state === "paused") { togglePause(); }
+    if (state !== "playing") return;
+    sfx("flap");
+    bird.vy = flapVelocity();
+    bird.flapKick = 1;
+    for (var i = 0; i < 3; i++) {
+      particles.push({
+        x: bird.x - bird.r * 0.9, y: bird.y + bird.r * 0.7,
+        vx: rand(-70, -25), vy: rand(25, 80),
+        life: rand(0.3, 0.55), max: 0.55, size: rand(2.5, 5),
+        color: "rgba(255,255,255,0.85)"
+      });
+    }
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      liveRegion.textContent = "Permainan dijeda.";
+    } else if (state === "paused") {
+      state = "playing";
+      liveRegion.textContent = "Permainan dilanjutkan.";
+    } else {
+      return;
+    }
+    syncOverlays();
+  }
+
+  function gameOver(hitGround) {
+    if (state === "over") return;
+    sfx("crash");
+    state = "over";
+    shake = hitGround ? 5 : 8;
+    overTimer = hitGround ? 0.25 : 0.55;
+    if (score > best) { best = score; newRecord = true; saveBest(best); }
+    document.getElementById("overTitle").textContent =
+      score >= 20 ? "Luar biasa, Garuda!" :
+      score >= 10 ? "Terbang yang hebat!" :
+      score >= 5 ? "Bagus, terus berlatih!" : "Yah, menabrak!";
+    document.getElementById("finalScore").textContent = String(score);
+    document.getElementById("finalBest").textContent = String(best);
+    document.getElementById("finalLevel").textContent = String(level);
+    document.getElementById("recordBadge").hidden = !newRecord;
+    syncPanel(false);
+    syncOverlays();
+    liveRegion.textContent = "Permainan selesai. Skor " + score + ", skor terbaik " + best + ".";
+    for (var i = 0; i < 14; i++) {
+      particles.push({
+        x: bird.x, y: bird.y,
+        vx: rand(-160, 160), vy: rand(-190, 40),
+        life: rand(0.45, 0.9), max: 0.9, size: rand(3, 6.5),
+        color: ["#f59e0b", "#f97316", "#fff7ed", "#b45309"][i % 4]
+      });
+    }
+  }
+
+  function addScore() {
+    score += 1;
+    var newLevel = Math.floor(score / 5) + 1;
+    if (newLevel !== level) {
+      level = newLevel;
+      sfx("level");
+      showToast("Level " + level + " — makin cepat!");
+    } else {
+      sfx("point");
+    }
+    floaters.push({ x: bird.x + 26, y: bird.y - 30, life: 0.85, text: "+1" });
+    syncPanel(true);
+    syncOverlays();
+  }
+
+  /* ---------- update ---------- */
+  function circleRect(cx, cy, r, rx, ry, rw, rh) {
+    var nx = clamp(cx, rx, rx + rw);
+    var ny = clamp(cy, ry, ry + rh);
+    var dx = cx - nx, dy = cy - ny;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  function update(dt) {
+    time += dt;
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) toast.classList.remove("show");
+    }
+    clouds.forEach(function (c) {
+      c.x -= c.v * dt * (state === "playing" ? 2.2 : 1);
+      if (c.x < -0.25) { c.x = 1.15; c.y = rand(0.05, 0.34); }
+    });
+    particles = particles.filter(function (p) {
+      p.life -= dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt;
+      return p.life > 0;
+    });
+    floaters = floaters.filter(function (f) {
+      f.life -= dt; f.y -= 42 * dt;
+      return f.life > 0;
+    });
+    if (shake > 0) shake = Math.max(0, shake - dt * 26);
+    bird.wing += dt * (state === "playing" ? 13 : 7);
+    if (bird.flapKick > 0) bird.flapKick = Math.max(0, bird.flapKick - dt * 4.5);
+
+    if (state === "ready") {
+      bird.y = H * 0.46 + Math.sin(time * 2.4) * 9;
+      bird.rot = Math.sin(time * 2.4 + 0.6) * 0.07;
+      scroll += dt * 26;
+      return;
+    }
+    if (state === "paused") return;
+
+    if (state === "over") {
+      if (overTimer > 0) {
+        overTimer -= dt;
+        if (overTimer <= 0) syncOverlays();
+      }
+      if (bird.y < H - GROUND_H - bird.r) {
+        bird.vy = Math.min(bird.vy + gravity() * dt, H * 1.5);
+        bird.y += bird.vy * dt;
+        bird.rot = Math.min(bird.rot + dt * 4.2, 1.35);
+        if (bird.y > H - GROUND_H - bird.r) bird.y = H - GROUND_H - bird.r;
+      }
+      return;
+    }
+
+    /* playing */
+    var speed = pipeSpeed();
+    scroll += speed * dt;
+
+    bird.vy = Math.min(bird.vy + gravity() * dt, H * 1.45);
+    bird.y += bird.vy * dt;
+    var targetRot = bird.vy < 0 ? -0.32 : clamp((bird.vy / (H * 1.45)) * 1.25, 0, 1.15);
+    bird.rot += (targetRot - bird.rot) * Math.min(1, dt * 11);
+
+    if (bird.y < bird.r + 2) { bird.y = bird.r + 2; bird.vy = Math.max(bird.vy, 0); }
+
+    var pw = pipeWidth();
+    var i, p;
+    for (i = pipes.length - 1; i >= 0; i--) {
+      p = pipes[i];
+      p.x -= speed * dt;
+      if (!p.scored && p.x + pw < bird.x - bird.r) {
+        p.scored = true;
+        addScore();
+      }
+      if (p.x + pw < -30) pipes.splice(i, 1);
+    }
+    var last = pipes[pipes.length - 1];
+    if (!last || last.x < W - pipeSpacing()) {
+      spawnPipe(last ? Math.max(W + 60, last.x + pipeSpacing()) : W + 60);
+    }
+
+    /* tabrakan */
+    var hitR = bird.r * 0.86;
+    for (i = 0; i < pipes.length; i++) {
+      p = pipes[i];
+      var topH = p.gapY - p.gap / 2;
+      var botY = p.gapY + p.gap / 2;
+      if (circleRect(bird.x, bird.y, hitR, p.x, -4, pw, topH + 4) ||
+          circleRect(bird.x, bird.y, hitR, p.x, botY, pw, H - GROUND_H - botY + 4)) {
+        gameOver(false);
+        return;
+      }
+    }
+    if (bird.y + hitR >= H - GROUND_H) {
+      bird.y = H - GROUND_H - hitR;
+      gameOver(true);
+    }
+  }
+
+  /* ---------- gambar latar ---------- */
+  function drawSky() {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#38bdf8");
+    g.addColorStop(0.45, "#7dd3fc");
+    g.addColorStop(0.78, "#d9f2fe");
+    g.addColorStop(1, "#fef3c7");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    /* matahari */
+    var sunX = W - clamp(W * 0.14, 70, 130), sunY = clamp(H * 0.16, 62, 96);
+    var glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 92);
+    glow.addColorStop(0, "rgba(253,224,71,0.85)");
+    glow.addColorStop(0.45, "rgba(253,224,71,0.28)");
+    glow.addColorStop(1, "rgba(253,224,71,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(sunX, sunY, 92, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath(); ctx.arc(sunX, sunY, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fef9c3";
+    ctx.beginPath(); ctx.arc(sunX - 7, sunY - 8, 19, 0, Math.PI * 2); ctx.fill();
+
+    /* awan */
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    clouds.forEach(function (c) {
+      var cx = c.x * W, cy = c.y * H, s = c.s;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 44 * s, 17 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 30 * s, cy + 5 * s, 30 * s, 13 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 32 * s, cy + 5 * s, 32 * s, 14 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 2 * s, cy - 11 * s, 28 * s, 15 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawMountains() {
+    var base = H - GROUND_H;
+    /* pegunungan jauh (kerucut gunung berapi) */
+    ctx.fillStyle = "rgba(56,130,170,0.45)";
+    var peaks = [
+      { x: 0.06, w: 0.34, h: 0.40 }, { x: 0.34, w: 0.42, h: 0.52 },
+      { x: 0.66, w: 0.38, h: 0.44 }, { x: 0.92, w: 0.36, h: 0.36 }
+    ];
+    var off = -(scroll * 0.05) % (W * 0.28);
+    for (var k = -1; k < 2; k++) {
+      peaks.forEach(function (pk) {
+        var cx = (pk.x + k * 1.12) * W + off;
+        var w = pk.w * W, h = pk.h * H;
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2, base);
+        ctx.quadraticCurveTo(cx - w * 0.16, base - h * 0.82, cx - w * 0.055, base - h);
+        ctx.lineTo(cx + w * 0.055, base - h);
+        ctx.quadraticCurveTo(cx + w * 0.16, base - h * 0.82, cx + w / 2, base);
+        ctx.closePath(); ctx.fill();
+        /* kepulan asap kawah */
+        ctx.fillStyle = "rgba(255,255,255,0.55)";
+        ctx.beginPath();
+        ctx.ellipse(cx + 6, base - h - 12, 15, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 20, base - h - 20, 11, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(56,130,170,0.45)";
+      });
+    }
+  }
+
+  function drawCity() {
+    var base = H - GROUND_H;
+    ctx.fillStyle = "rgba(30,90,130,0.42)";
+    var bw = 46;
+    var off = -(scroll * 0.16) % bw;
+    var n = Math.ceil(W / bw) + 2;
+    for (var i = -1; i < n; i++) {
+      var idx = Math.floor(scroll * 0.16 / bw) + i;
+      var seed = Math.abs(Math.sin(idx * 127.1) * 43758.5453) % 1;
+      var h = 44 + seed * 96;
+      var x = i * bw + off;
+      ctx.fillRect(x + 3, base - h, bw - 7, h);
+      if (seed > 0.72) ctx.fillRect(x + bw / 2 - 2, base - h - 15, 4, 15); /* antena */
+    }
+    /* monumen ramping ala tugu kota */
+    var mx = W * 0.80 - (scroll * 0.16) % (W * 1.4);
+    if (mx < -60) mx += W * 1.4;
+    ctx.fillStyle = "rgba(23,74,110,0.55)";
+    ctx.beginPath();
+    ctx.moveTo(mx - 13, base);
+    ctx.lineTo(mx - 3.5, base - 148);
+    ctx.lineTo(mx + 3.5, base - 148);
+    ctx.lineTo(mx + 13, base);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(mx, base - 172);
+    ctx.quadraticCurveTo(mx + 8, base - 156, mx, base - 146);
+    ctx.quadraticCurveTo(mx - 8, base - 156, mx, base - 172);
+    ctx.fill();
+
+    /* bukit hijau dekat */
+    ctx.fillStyle = "rgba(16,150,110,0.5)";
+    ctx.beginPath();
+    ctx.moveTo(0, base);
+    for (var x2 = 0; x2 <= W; x2 += 24) {
+      var y = base - 16 - Math.sin((x2 + scroll * 0.35) * 0.011) * 13 - Math.sin((x2 + scroll * 0.35) * 0.004) * 9;
+      ctx.lineTo(x2, y);
+    }
+    ctx.lineTo(W, base);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawGround() {
+    var y = H - GROUND_H;
+    var g = ctx.createLinearGradient(0, y, 0, H);
+    g.addColorStop(0, "#34d399");
+    g.addColorStop(0.28, "#10b981");
+    g.addColorStop(0.30, "#a16207");
+    g.addColorStop(1, "#713f12");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y, W, GROUND_H);
+    /* garis rumput bergerak */
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    var step = 44, off = -(scroll % step);
+    for (var x = off - step; x < W + step; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + 15);
+      ctx.lineTo(x + 16, y + 2);
+      ctx.lineTo(x + 26, y + 2);
+      ctx.lineTo(x + 10, y + 15);
+      ctx.closePath(); ctx.fill();
+    }
+    /* batu-batu kecil di tanah */
+    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    var off2 = -(scroll % 92);
+    for (var x3 = off2 - 92; x3 < W + 92; x3 += 92) {
+      ctx.beginPath(); ctx.ellipse(x3 + 30, y + 36, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x3 + 68, y + 46, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  /* ---------- pilar gedung ---------- */
+  var PIPE_COLORS = [
+    { body: "#0f766e", dark: "#115e59", cap: "#f97316", win: "#fef9c3" },
+    { body: "#0369a1", dark: "#075985", cap: "#10b981", win: "#e0f2fe" },
+    { body: "#b45309", dark: "#92400e", cap: "#0f766e", win: "#ffedd5" }
+  ];
+
+  function seededRand(seed) {
+    var s = seed % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return function () {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+  }
+
+  function drawBuilding(x, y, w, h, colors, seed, isTop) {
+    if (h <= 0) return;
+    var capH = 26, capOver = 6;
+    /* badan gedung */
+    var g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, colors.dark);
+    g.addColorStop(0.32, colors.body);
+    g.addColorStop(1, colors.dark);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+    /* jendela */
+    var rnd = seededRand(seed + (isTop ? 7 : 131));
+    var cols = Math.max(2, Math.floor(w / 24));
+    var winW = 11, winH = 14, gapX = (w - cols * winW) / (cols + 1);
+    var rows = Math.floor((h - capH - 12) / 26);
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        var lit = rnd() > 0.38;
+        ctx.fillStyle = lit ? colors.win : "rgba(15,42,67,0.45)";
+        var wx = x + gapX + c * (winW + gapX);
+        var wy = isTop ? y + 12 + r * 26 : y + capH + 12 + r * 26;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(wx, wy, winW, winH, 2.5); else ctx.rect(wx, wy, winW, winH);
+        ctx.fill();
+      }
+    }
+    /* lis tepi */
+    ctx.fillStyle = "rgba(255,255,255,0.20)";
+    ctx.fillRect(x + 3, y, 4, h);
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillRect(x + w - 7, y, 4, h);
+    /* atap / dasar pilar (bibir celah) */
+    var capY = isTop ? y + h - capH : y;
+    var cg = ctx.createLinearGradient(x - capOver, 0, x + w + capOver, 0);
+    cg.addColorStop(0, colors.cap);
+    cg.addColorStop(0.5, colors.cap);
+    cg.addColorStop(1, "rgba(0,0,0,0.22)");
+    ctx.fillStyle = colors.cap;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x - capOver, capY, w + capOver * 2, capH, 7);
+    else ctx.rect(x - capOver, capY, w + capOver * 2, capH);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(x - capOver + 4, capY + (isTop ? capH - 6 : 3), w + capOver * 2 - 8, 3);
+  }
+
+  function drawPipes() {
+    var pw = pipeWidth();
+    pipes.forEach(function (p) {
+      var colors = PIPE_COLORS[p.hue % PIPE_COLORS.length];
+      var topH = p.gapY - p.gap / 2;
+      var botY = p.gapY + p.gap / 2;
+      drawBuilding(p.x, -6, pw, topH + 6, colors, p.seed, true);
+      drawBuilding(p.x, botY, pw, H - GROUND_H - botY + 6, colors, p.seed, false);
+    });
+  }
+
+  /* ---------- Garuda kartun ---------- */
+  function drawBird() {
+    var r = bird.r;
+    /* bayangan di tanah */
+    var groundY = H - GROUND_H;
+    var hgt = clamp(1 - (groundY - bird.y) / (H * 0.85), 0.12, 0.75);
+    ctx.fillStyle = "rgba(16,42,67," + (0.20 * hgt).toFixed(3) + ")";
+    ctx.beginPath();
+    ctx.ellipse(bird.x, groundY + 9, r * (0.7 + hgt), r * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(bird.x, bird.y);
+    ctx.rotate(bird.rot);
+    var s = r / 17; /* skala gambar dasar r=17 */
+    ctx.scale(s, s);
+
+    var wingSwing = Math.sin(bird.wing) * 0.55 - bird.flapKick * 0.55;
+
+    /* ekor kipas */
+    ctx.save();
+    ctx.translate(-14, 3);
+    ctx.rotate(0.16 + Math.sin(bird.wing * 0.7) * 0.06);
+    var tailColors = ["#dc2626", "#ea580c", "#f59e0b", "#ea580c", "#dc2626"];
+    for (var i = 0; i < 5; i++) {
+      var a = -0.52 + i * 0.26;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = tailColors[i];
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-17, -3.4, -25, 0);
+      ctx.quadraticCurveTo(-17, 3.4, 0, 2.6);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    /* sayap jauh (belakang badan) */
+    ctx.save();
+    ctx.translate(-2, -4);
+    ctx.rotate(-0.5 - wingSwing * 0.8);
+    ctx.fillStyle = "#92400e";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-14, -17, -30, -19);
+    ctx.quadraticCurveTo(-20, -6, -8, 3);
+    ctx.quadraticCurveTo(-3, 4, 0, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    /* syal merah-putih berkibar */
+    var wave = Math.sin(time * 9) * 3;
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath();
+    ctx.moveTo(7, 7);
+    ctx.quadraticCurveTo(-8, 12 + wave, -24, 9 + wave * 1.5);
+    ctx.quadraticCurveTo(-25, 15 + wave * 1.5, -22, 16 + wave);
+    ctx.quadraticCurveTo(-7, 17 + wave * 0.6, 8, 12);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(-14, 13.4 + wave * 1.15);
+    ctx.quadraticCurveTo(-19, 12.6 + wave * 1.4, -24, 11.6 + wave * 1.5);
+    ctx.quadraticCurveTo(-24.6, 14.6 + wave * 1.5, -22.4, 15.6 + wave * 1.1);
+    ctx.quadraticCurveTo(-18, 15.6 + wave * 1.2, -13.4, 15.8 + wave * 0.9);
+    ctx.closePath(); ctx.fill();
+
+    /* badan */
+    var bodyG = ctx.createLinearGradient(0, -16, 0, 17);
+    bodyG.addColorStop(0, "#d97706");
+    bodyG.addColorStop(0.55, "#b45309");
+    bodyG.addColorStop(1, "#92400e");
+    ctx.fillStyle = bodyG;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 19, 15.5, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    /* dada krem */
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.ellipse(7, 6.5, 11.5, 9, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    /* guratan bulu dada */
+    ctx.strokeStyle = "rgba(180,83,9,0.45)";
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    [[1, 3], [8, 2], [4.5, 8], [11, 7]].forEach(function (pt) {
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 3.4, 0.25 * Math.PI, 0.8 * Math.PI);
+      ctx.stroke();
+    });
+
+    /* kaki kecil terlipat */
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(2, 15); ctx.lineTo(-1, 19.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(9, 14.5); ctx.lineTo(7, 19); ctx.stroke();
+
+    /* sayap dekat (depan badan) — mengepak */
+    ctx.save();
+    ctx.translate(-1, -3);
+    ctx.rotate(-0.25 - wingSwing);
+    var wingG = ctx.createLinearGradient(0, -20, 0, 8);
+    wingG.addColorStop(0, "#f59e0b");
+    wingG.addColorStop(1, "#b45309");
+    ctx.fillStyle = wingG;
+    ctx.beginPath();
+    ctx.moveTo(3, 2);
+    ctx.quadraticCurveTo(-6, -19, -27, -25);
+    ctx.quadraticCurveTo(-24, -13, -17, -6);
+    ctx.quadraticCurveTo(-21, -4, -23, 0);
+    ctx.quadraticCurveTo(-13, 3, -6, 6);
+    ctx.quadraticCurveTo(0, 7, 3, 2);
+    ctx.closePath(); ctx.fill();
+    /* garis bulu sayap */
+    ctx.strokeStyle = "rgba(120,53,15,0.55)";
+    ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.moveTo(-2, -2); ctx.quadraticCurveTo(-12, -11, -22, -18); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3, 2); ctx.quadraticCurveTo(-11, -4, -19, -7); ctx.stroke();
+    ctx.restore();
+
+    /* jambul */
+    ctx.fillStyle = "#b45309";
+    [[10, -15, -0.5], [14, -17, -0.15], [18, -16, 0.25]].forEach(function (c) {
+      ctx.save();
+      ctx.translate(c[0], c[1]);
+      ctx.rotate(c[2]);
+      ctx.beginPath();
+      ctx.moveTo(-3, 3);
+      ctx.quadraticCurveTo(-1, -8, 3.5, -11);
+      ctx.quadraticCurveTo(4.5, -4, 3, 3);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    });
+
+    /* kepala */
+    var headG = ctx.createRadialGradient(14, -11, 3, 15, -7, 15);
+    headG.addColorStop(0, "#fffbeb");
+    headG.addColorStop(1, "#fde68a");
+    ctx.fillStyle = headG;
+    ctx.beginPath();
+    ctx.arc(15, -7, 11.5, 0, Math.PI * 2);
+    ctx.fill();
+    /* pipi */
+    ctx.fillStyle = "rgba(249,115,22,0.4)";
+    ctx.beginPath(); ctx.ellipse(12.5, -1.5, 4, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+
+    /* paruh bengkok */
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(22, -11);
+    ctx.quadraticCurveTo(33, -10, 34.5, -5);
+    ctx.quadraticCurveTo(34, -0.5, 28.5, -1);
+    ctx.quadraticCurveTo(30, -4.5, 26.5, -5.5);
+    ctx.quadraticCurveTo(23, -6, 21.5, -7.5);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath();
+    ctx.moveTo(21.5, -6);
+    ctx.quadraticCurveTo(27, -4.6, 28.5, -1.2);
+    ctx.quadraticCurveTo(24, 0.6, 20.5, -2);
+    ctx.closePath(); ctx.fill();
+
+    /* mata */
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(17.5, -9, 4.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1c1917";
+    ctx.beginPath(); ctx.arc(19, -9, 2.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(20, -10.2, 1.1, 0, Math.PI * 2); ctx.fill();
+    /* alis tegas */
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(12.8, -14.2); ctx.quadraticCurveTo(17.5, -15.6, 21.6, -13.4); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
+    }
+    drawSky();
+    drawMountains();
+    drawCity();
+    drawPipes();
+    drawGround();
+    drawBird();
+
+    /* partikel */
+    particles.forEach(function (p) {
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    /* teks +1 melayang */
+    floaters.forEach(function (f) {
+      ctx.globalAlpha = clamp(f.life / 0.85, 0, 1);
+      ctx.font = "800 22px 'Avenir Next','Segoe UI',system-ui,sans-serif";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = "#059669";
+      ctx.fillText(f.text, f.x, f.y);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  /* ---------- loop ---------- */
+  var lastTs = 0;
+  function loop(ts) {
+    var dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.033) : 0.016;
+    lastTs = ts;
+    update(dt);
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+
+  /* ---------- masukan ---------- */
+  stage.addEventListener("pointerdown", function (e) {
+    if (e.target.closest("button")) return;
+    e.preventDefault();
+    if (state === "playing" || state === "ready") flap();
+    else if (state === "paused") togglePause();
+  });
+  stage.addEventListener("touchmove", function (e) {
+    if (state === "playing") e.preventDefault();
+  }, { passive: false });
+  stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  var flapBtn = document.getElementById("btnFlap");
+  flapBtn.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    flap();
+  });
+  flapBtn.addEventListener("click", function (e) {
+    if (e.detail === 0) flap(); /* aktivasi keyboard */
+  });
+
+  document.getElementById("btnStart").addEventListener("click", function () { start(); flap(); });
+  document.getElementById("btnRestart").addEventListener("click", function () { start(); flap(); });
+  document.getElementById("btnResume").addEventListener("click", function () { togglePause(); });
+  btnPause.addEventListener("click", function () { togglePause(); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.repeat) return;
+    var code = e.code || "";
+    if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
+      e.preventDefault();
+      if (state === "over" && overTimer <= 0) { start(); flap(); }
+      else flap();
+    } else if (code === "KeyM") {
+      toggleSound();
+    } else if (code === "KeyP" || code === "Escape") {
+      togglePause();
+    } else if (code === "Enter") {
+      if (state === "ready") { start(); flap(); }
+      else if (state === "over" && overTimer <= 0) { start(); flap(); }
+      else if (state === "paused") togglePause();
+    }
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && state === "playing") togglePause();
+  });
+
+  window.addEventListener("resize", resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+  /* ---------- hook uji ---------- */
+  window.__flappy = {
+    get state() { return state; },
+    get score() { return score; },
+    get best() { return best; },
+    get level() { return level; },
+    start: start,
+    flap: flap,
+    togglePause: togglePause,
+    addScore: addScore,
+    gameOver: gameOver,
+    toggleSound: toggleSound,
+    get soundOn() { return soundOn; },
+    get sfxLog() { return sfxLog.slice(); }
+  };
+
+  resize();
+  syncPanel(false);
+  syncOverlays();
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
